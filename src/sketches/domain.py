@@ -120,7 +120,7 @@ def validate_document(document, articles):
             raise InvalidDocument('El croquis admite hasta 100 anotaciones.')
         result['annotations'] = []
         for annotation in annotations:
-            if not isinstance(annotation, dict) or annotation.get('kind') not in ('text', 'arrow'):
+            if not isinstance(annotation, dict) or annotation.get('kind') not in ('text', 'arrow', 'existing_wall'):
                 raise InvalidDocument('Anotación desconocida.')
             aid = identifier(annotation.get('id'))
             if aid in seen:
@@ -143,8 +143,8 @@ def validate_document(document, articles):
                 item['text_rotation'] = rotation
             for key in (('x','y') if item['kind']=='text' else ('x1','y1','x2','y2')):
                 item[key] = float(number(annotation.get(key), 'Posición de anotación', -100, 100))
-            if item['kind']=='arrow' and wall_length(item) < Decimal('.1'):
-                raise InvalidDocument('La flecha debe medir al menos 0,10 m.')
+            if item['kind'] in ('arrow', 'existing_wall') and wall_length(item) < Decimal('.1'):
+                raise InvalidDocument('La línea debe medir al menos 0,10 m.')
             result['annotations'].append(item)
     if 'presentation3d' in document:
         result['presentation3d'] = validate_presentation3d(document['presentation3d'])

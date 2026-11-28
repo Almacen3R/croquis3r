@@ -60,3 +60,23 @@ test('portable files and moving preserve text rotation',()=>{
  const project=JSON.parse(packProject('Notas',{version:1,objects:[],annotations:[note]},[]));
  assert.equal(project.document.annotations[0].text_rotation,270);
 });
+
+
+test('existing walls draw dashed without arrowheads, edit endpoints and remain outside 3D',async()=>{
+ const {drawAnnotations,isAnnotation}=await import('../src/static/croquis/annotations.mjs');
+ const {rotateDrawingLeft}=await import('../src/static/croquis/rotation.mjs');
+ const a={id:'e',kind:'existing_wall',x1:0,y1:0,x2:4,y2:0,text:'',color:'black',font_size:.25};
+ const nodes=[],draw=(tag,attrs,parent,text)=>{const n={tag,attrs,parent,text};nodes.push(n);return n;};
+ drawAnnotations([a],draw,{},'e');
+ assert.equal(isAnnotation(a),true);
+ assert.equal(nodes.filter(n=>n.tag==='path').length,0);
+ assert.ok(nodes.some(n=>n.attrs['stroke-dasharray']));
+ assert.equal(nodes.filter(n=>n.attrs['data-endpoint']).length,2);
+ assert.ok(nodes.find(n=>n.tag==='text').text.includes('4 m'));
+ assert.deepEqual(moveAnnotation(a,1,2,2),{...a,x2:5,y2:2});
+ assert.equal(moveAnnotation(a,-4,0,2),null);
+ const doc={version:1,objects:[],annotations:[a]};
+ assert.deepEqual(JSON.parse(packProject('Existente',doc,[])).document,doc);
+ assert.equal(buildHouseScene(doc).boxes.length,0);
+ assert.deepEqual(rotateDrawingLeft(doc).annotations[0],{...a,x2:0,y2:-4});
+});

@@ -51,3 +51,31 @@ class AnnotationPersistenceTests(AuthenticatedTestCase):
         imported=self.client.post('/proyectos/importar/',{'project_file':SimpleUploadedFile('notas.json',json.dumps(archive).encode(),'application/json')})
         self.assertEqual(imported.status_code,302)
         self.assertEqual(Sketch.objects.get(name='Notas importadas').document['annotations'],rotated)
+
+
+class ExistingWallTests(AuthenticatedTestCase):
+    def test_existing_wall_preserves_quantities_save_template_and_import(self):
+        existing={'id':'existing','kind':'existing_wall','x1':0.,'y1':0.,'x2':4.,'y2':0.,'text':'','color':'black','font_size':.25}
+        original=doc(wall())
+        drawing={**original,'annotations':[existing]}
+        self.assertEqual(validate_document(drawing,{})['annotations'],[existing])
+        self.assertEqual(calculate_modulation(original,{}),calculate_modulation(drawing,{}))
+        response=self.client.post('/api/sketches/',json.dumps({'name':'Ampliacion','document':drawing,'is_template':True}),content_type='application/json')
+        self.assertEqual(response.status_code,201)
+        self.assertEqual(self.client.get(f"/api/sketches/{response.json()['id']}/").json()['document']['annotations'],[existing])
+        archive={'format':'croquis3r-project','format_version':1,'name':'Existentes importadas','units':'m','document':drawing,'articles':[]}
+        result=self.client.post('/proyectos/importar/',{'project_file':SimpleUploadedFile('existentes.json',json.dumps(archive).encode(),'application/json')})
+        self.assertEqual(result.status_code,302)
+        self.assertEqual(Sketch.objects.get(name='Existentes importadas').document['annotations'],[existing])
+        for changes in ({'x2':0.},{'x1':101},{'y2':None}):
+            with self.subTest(changes=changes),self.assertRaises(InvalidDocument):
+                validate_document({**original,'annotations':[{**existing,**changes}]},{})
+
+    def test_drawing_tools_are_first_and_help_is_accessible(self):
+        response=self.client.get('/')
+        self.assertEqual(response.status_code,200)
+        html=response.content.decode()
+        self.assertLess(html.index('DIBUJAR <span>01'),html.index('TU ESPACIO DE TRABAJO <span>02'))
+        self.assertContains(response,'aria-describedby="span-help"')
+        self.assertContains(response,'role="tooltip"')
+        self.assertContains(response,'data-tool="existing_wall"')

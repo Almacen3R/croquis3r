@@ -22,7 +22,19 @@
   <div class="workspace">
     <aside class="sidebar" id="left-panel">
       <div class="panel-resizer" data-resize="left" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Ancho del panel izquierdo" aria-controls="left-panel" title="Arrastra para ajustar el ancho; doble clic para restablecer"></div>
-      <div class="section-heading">TU ESPACIO DE TRABAJO <span>01</span></div>
+      <div class="section-heading">DIBUJAR <span>01</span></div>
+      <div class="field-label-with-help"><label class="field-label" for="max-span">Largo sugerido de paños de pared</label><button type="button" class="info-button" aria-label="Más información sobre el largo sugerido de paños" aria-describedby="span-help"><i aria-hidden="true">i</i></button><span id="span-help" class="info-tooltip" role="tooltip">Divide las paredes en paños de esta medida o menores, conservando el largo total. No cambia puertas ni ventanas.</span></div>
+      <select id="max-span"><option value="1.5">1,50 m · preferido por 3R</option><option value="2">2 m</option><option value="1">1 m</option><option value="0.5">0,50 m</option></select>
+      <div class="tools" role="group" aria-label="Herramientas de dibujo">
+        <button class="tool active" data-tool="select"><span class="tool-icon">↖</span><span>Seleccionar<small>Mover y editar objetos</small></span><kbd>V</kbd></button>
+        <button class="tool" data-tool="wall"><span class="tool-icon">▰</span><span>Pared<small>Marca inicio y final</small></span><kbd>P</kbd></button>
+        <button class="tool" data-tool="door"><span class="tool-icon door-icon">◰</span><span>Puerta<small>Usar pared seleccionada o tocar pared</small></span></button>
+        <button class="tool" data-tool="window"><span class="tool-icon">⊟</span><span>Ventana<small>Usar pared seleccionada o tocar pared</small></span></button>
+        <button class="tool" data-tool="column_C"><span class="tool-icon">C</span><span>Columna C<small>Lineal · en pared o independiente</small></span></button>
+        <button class="tool" data-tool="column_E"><span class="tool-icon">E</span><span>Columna E<small>Esquina, cruce o independiente</small></span></button>
+        <button class="tool" data-tool="existing_wall"><span class="tool-icon">┄</span><span>Pared existente<small>Línea discontinua · sin materiales</small></span></button>
+      </div>
+      <div class="section-heading spaced">TU ESPACIO DE TRABAJO <span>02</span></div>
       <label class="field-label" for="project-name">Nombre del croquis</label>
       <input id="project-name" maxlength="160" value="Nuevo croquis" autocomplete="off">
       <div id="save-status" class="save-status">Sin guardar</div>
@@ -31,18 +43,6 @@
       <div class="button-pair minor"><button id="new">＋ Nuevo</button><button id="example">Ver ejemplo</button></div>
 
       <div class="transfer-actions"><button id="download-project" class="full secondary">↓ Descargar proyecto</button><a href="{% url 'attentions' %}#import-project" class="transfer-link">↑ Subir proyecto</a></div>
-      <div class="section-heading spaced">DIBUJAR <span>02</span></div>
-      <label class="field-label" for="max-span">Largo sugerido de paños de pared</label>
-      <select id="max-span"><option value="1.5">1,50 m · preferido por 3R</option><option value="2">2 m</option><option value="1">1 m</option><option value="0.5">0,50 m</option></select>
-      <p class="fine-print">Divide las paredes en paños de esta medida o menores, conservando el largo total. No cambia puertas ni ventanas.</p>
-      <div class="tools" role="group" aria-label="Herramientas de dibujo">
-        <button class="tool active" data-tool="select"><span class="tool-icon">↖</span><span>Seleccionar<small>Mover y editar objetos</small></span><kbd>V</kbd></button>
-        <button class="tool" data-tool="wall"><span class="tool-icon">▰</span><span>Pared<small>Marca inicio y final</small></span><kbd>P</kbd></button>
-        <button class="tool" data-tool="door"><span class="tool-icon door-icon">◰</span><span>Puerta<small>Usar pared seleccionada o tocar pared</small></span></button>
-        <button class="tool" data-tool="window"><span class="tool-icon">⊟</span><span>Ventana<small>Usar pared seleccionada o tocar pared</small></span></button>
-        <button class="tool" data-tool="column_C"><span class="tool-icon">C</span><span>Columna C<small>Lineal · en pared o independiente</small></span></button>
-        <button class="tool" data-tool="column_E"><span class="tool-icon">E</span><span>Columna E<small>Esquina, cruce o independiente</small></span></button>
-      </div>
       <div class="section-heading spaced">BIBLIOTECA <span>03</span></div>
       <label class="field-label" for="saved-list">Croquis y plantillas guardadas</label>
       <select id="saved-list"><option value="">Seleccionar un croquis…</option></select>

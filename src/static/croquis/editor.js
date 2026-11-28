@@ -1,4 +1,5 @@
 const {length, clone, uid, snapPoint, dimensionLayout, openingPoints, duplicateObjects, resizeEndpoint, editOpening, placeOpening, transferOpening, doorSwing, columnPoint, doorName, floorArea, zoomView, structuralHit} = await import(`./geometry.mjs${new URL(import.meta.url).search}`);
+const {openingLabelPosition}=await import(`./opening-labels.mjs${new URL(import.meta.url).search}`);
 const {requestJson, cookieValue} = await import(`./http.mjs${new URL(import.meta.url).search}`);
 const {isAnnotation,moveAnnotation,drawAnnotations,annotationSubmitKey}=await import(`./annotations.mjs${new URL(import.meta.url).search}`);
 
@@ -28,7 +29,7 @@ const walls = () => state.document.objects.filter(o => o.kind === 'wall');
 const allObjects = () => [...state.document.objects,...(state.document.columns||[]),...(state.document.annotations||[])];
 const selected = () => allObjects().find(o => o.id === state.selected);
 const fmt = value => Number(value).toLocaleString('es-CR', {maximumFractionDigits: 2, minimumFractionDigits: 2});
-const typeName = kind => ({wall: 'Pared', door: 'Puerta', window: 'Ventana', column:'Columna',text:'Texto',arrow:'Flecha'}[kind]);
+const typeName = kind => ({wall: 'Pared', door: 'Puerta', window: 'Ventana', column:'Columna',text:'Texto',arrow:'Flecha',existing_wall:'Pared existente'}[kind]);
 const objectName = obj => obj.kind==='door' ? ([2,3].includes(obj.width) ? `${doorName(obj.width)} · ${fmt(obj.width)} m` : doorName(obj.width)) : obj.label || typeName(obj.kind);
 const basisName = basis => ({area: 'm² netos', length: 'm lineales', object: 'objeto'}[basis]);
 
@@ -76,6 +77,7 @@ function setTool(tool) {
   $('tool-hint').textContent = ({select: 'Rueda para acercar o alejar; arrastra el fondo para mover la vista. Las bolitas cambian el largo.',
     text:'Haz clic donde quieras escribir una nota. Después edita el texto en el panel derecho.',
     arrow:'Marca el inicio de la flecha y luego el punto al que quieres señalar. Esc cancela.',
+    existing_wall:'Marca el inicio y el final de la pared existente. Se dibuja discontinua y no suma materiales ni área nueva. Esc cancela.',
     wall: 'Haz clic en el inicio y luego en el final de la pared. Esc cancela el trazo.',
     column_C: 'Haz clic para colocar una columna C, en pared o independiente. Esc termina.',
     column_E: 'Haz clic para colocar una columna E, en pared o independiente. Esc termina.',
@@ -90,7 +92,7 @@ function rawPoint(event) {
 }
 function point(event, excludedId = null) {
   const p = rawPoint(event);
-  return snapPoint(p, walls(), $('snap').checked, excludedId);
+  return snapPoint(p, [...walls(),...(state.document.annotations||[]).filter(a=>a.kind==='existing_wall')], $('snap').checked, excludedId);
 }
 function wallDefaults() {
   const template = state.templates.find(t => String(t.id) === $('object-templates').value);
@@ -132,7 +134,6 @@ function render() {
         stroke: color, fill: 'none', 'stroke-width': .018, 'data-object': opening.id});
     }
     shape('line', {...p, stroke: 'transparent', 'stroke-width': .28, 'data-object': opening.id});
-    if(opening.kind==='door')shape('text',{x:(p.x1+p.x2)/2,y:(p.y1+p.y2)/2-.22,'font-size':.16,'text-anchor':'middle',fill:color,'paint-order':'stroke',stroke:'#fff','stroke-width':.045,'pointer-events':'none','data-door-type':opening.width},$('scene'),doorName(opening.width));
   }
   for(const column of state.document.columns||[]) {
     const active=column.id===state.selected, color=column.column_type==='C'?'#287b63':'#8b527c';
@@ -189,9 +190,32 @@ function render() {
   $('t-columns').value = drawn?state.document.columns.filter(c=>c.column_type==='E').length:settings.t_columns || 0;
   }
 }
+function drawOpeningLabels() {
+  const parent=$('measurements'),obstacles=[];
+  // Convert local SVG bounds (including rotated annotations) to drawing coordinates.
+  const inverse=svg.getCTM()?.inverse();if(!inverse)return;
+  for(const node of [...$('scene').querySelectorAll('line,path,rect,text'),...parent.querySelectorAll('line,text')]) {
+    if(node.getAttribute('stroke')==='transparent'||node.getAttribute('fill')==='transparent')continue;
+    const b=node.getBBox(),matrix=inverse.multiply(node.getCTM());
+    const points=[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].map(([x,y])=>new DOMPoint(x,y).matrixTransform(matrix));
+    const x=Math.min(...points.map(p=>p.x)),y=Math.min(...points.map(p=>p.y));
+    obstacles.push({x:x-.04,y:y-.04,width:Math.max(...points.map(p=>p.x))-x+.08,height:Math.max(...points.map(p=>p.y))-y+.08});
+  }
+  for(const opening of state.document.objects.filter(o=>o.kind==='door'||o.id===state.selected&&o.kind==='window')) {
+    const wall=walls().find(w=>w.id===opening.wall_id);if(!wall)continue;
+    const p=openingPoints(opening,wall),l=length(wall),anchor={x:(p.x1+p.x2)/2,y:(p.y1+p.y2)/2};
+    const label=opening.kind==='door'?doorName(opening.width):'Ventana';
+    const text=shape('text',{x:0,y:0,fill:'#573b1d','font-size':.18,'font-weight':700,'font-family':'Arial, sans-serif','pointer-events':'none','data-opening-label':opening.id},parent,label+(opening.id===state.selected?` · ${fmt(opening.width)} × ${fmt(opening.height)} m`:''));
+    const measured=text.getBBox(),padding=.07,box=openingLabelPosition({width:measured.width+padding*2,height:measured.height+padding*2},anchor,{x:-(wall.y2-wall.y1)/l,y:(wall.x2-wall.x1)/l},obstacles);
+    const background=shape('rect',{...box,rx:.035,fill:'#fff','pointer-events':'none','data-label-background':opening.id},parent);
+    parent.insertBefore(background,text);
+    text.setAttribute('x',box.x+padding-measured.x);text.setAttribute('y',box.y+padding-measured.y);
+    obstacles.push(box);
+  }
+}
 function renderDimensions() {
   const g=$('measurements');g.replaceChildren();
-  if(!$('dimensions').checked)return;
+  if($('dimensions').checked) {
   const objects=state.document.objects;
   const layout=dimensionLayout(walls(),state.estimate?.segments||[],objects.filter(o=>o.kind!=='wall'));
   for(const frame of layout){
@@ -209,12 +233,10 @@ function renderDimensions() {
     for(const part of frame.parts)draw(part,.32,'part');
     draw(frame,frame.parts.length?.88:.45,'total');
   }
-  const obj=selected();
-  if(obj&&['door','window'].includes(obj.kind)){
-    const wall=walls().find(w=>w.id===obj.wall_id);
-    if(wall){const p=openingPoints(obj,wall);shape('text',{x:(p.x1+p.x2)/2,y:(p.y1+p.y2)/2+.32,fill:'#704b23','font-size':.20,'font-weight':700,'text-anchor':'middle','paint-order':'stroke',stroke:'#fff','stroke-width':.055},g,`${fmt(obj.width)} × ${fmt(obj.height)} m`);}
   }
+  drawOpeningLabels();
 }
+
 function field(parent, key, label, value, options = {}) {
   const wrapper = element('label', {}, label);
   const input = element('input', {name: key, value, required: '', ...options});
@@ -229,7 +251,12 @@ function renderInspector() {
   $('selection-label').textContent = obj.kind==='door'?doorName(obj.width):typeName(obj.kind);
   const fields = $('property-fields'); fields.replaceChildren();
   document.querySelector('.legacy-rules').hidden=isAnnotation(obj)||obj.kind==='column';
-  $('properties').querySelector('button[type="submit"]').textContent=isAnnotation(obj)?'Aplicar anotación':'Aplicar medidas';
+  $('properties').querySelector('button[type="submit"]').textContent=obj.kind==='existing_wall'?'Aplicar medidas':isAnnotation(obj)?'Aplicar anotación':'Aplicar medidas';
+  if(obj.kind==='existing_wall') {
+    const grid=element('div',{class:'field-grid'});fields.append(grid);
+    for(const key of ['x1','y1','x2','y2'])field(grid,key,({x1:'Inicio X',y1:'Inicio Y',x2:'Final X',y2:'Final Y'})[key]+' · m',obj[key],{type:'number',step:'.5',min:-100,max:100});
+    fields.append(element('p',{class:'fine-print'},`Largo: ${fmt(length(obj))} m. Arrastra el centro para moverla o las bolitas para cambiar sus extremos. Representa una pared ya construida; no suma materiales, columnas ni área nueva y no admite puertas o ventanas de cálculo.`));return;
+  }
   if(isAnnotation(obj)) {
     const label=element('label',{},obj.kind==='text'?'Texto de la anotación':'Texto junto a la flecha · opcional');
     const input=element('textarea',{name:'text',rows:4,maxlength:300,...(obj.kind==='text'?{required:''}:{})});input.value=obj.text||'';label.append(input);fields.append(label);
@@ -472,12 +499,22 @@ svg.addEventListener('pointerdown', action(event => {
   pendingCenterMode=null;
   const p = point(event), target = event.target.closest('[data-object]');
   const hitId=target?.dataset.object;
-  const obj = structuralHit(rawPoint(event),state.document.objects,state.document.columns||[],hitId,state.tool) ||
-    (state.tool==='select' ? (state.document.annotations||[]).find(a=>a.id===hitId) : null);
+  const obj = (state.tool==='select' ? (state.document.annotations||[]).find(a=>a.id===hitId) : null) ||
+    structuralHit(rawPoint(event),state.document.objects,state.document.columns||[],hitId,state.tool);
   if(event.button===1 || state.tool==='pan' || (state.tool==='select' && !obj)) {
     event.preventDefault();
     panDrag={pointerId:event.pointerId,x:event.clientX,y:event.clientY,view:[...state.view],matrix:svg.getScreenCTM().inverse(),moved:false,clearOnClick:event.button===0&&state.tool==='select'&&!obj};
     svg.setPointerCapture(event.pointerId);svg.classList.add('dragging-view');return;
+  }
+  if(state.tool==='existing_wall') {
+    if(!state.start){state.start=p;return;}
+    const end=Math.abs(p.x-state.start.x)>=Math.abs(p.y-state.start.y)?{x:p.x,y:state.start.y}:{x:state.start.x,y:p.y};
+    if(Math.hypot(end.x-state.start.x,end.y-state.start.y)<.1)throw new Error('La pared existente debe medir al menos 0,10 m.');
+    if([state.start.x,state.start.y,end.x,end.y].some(v=>Math.abs(v)>100))throw new Error('Coloca la pared dentro de los límites del croquis (±100 m).');
+    if((state.document.annotations||[]).length>=100)throw new Error('El croquis admite hasta 100 anotaciones.');
+    const line={id:uid(),kind:'existing_wall',x1:state.start.x,y1:state.start.y,x2:end.x,y2:end.y,text:'',color:'black',font_size:.25};
+    mutate(()=>{state.document.annotations??=[];state.document.annotations.push(line);state.selected=line.id;});state.start=null;$('preview').replaceChildren();
+    message('Pared existente colocada. No suma materiales. Puedes seguir dibujando o pulsar Esc para mover y editar.');return;
   }
   if(state.tool==='text'||state.tool==='arrow') {
     // Do not let the canvas's default pointer action steal focus from the editor.
@@ -533,7 +570,7 @@ svg.addEventListener('pointermove', event => {
   }
   const p = (state.tool==='arrow'||(drag && drag.original.kind !== 'wall')) ? rawPoint(event) : point(event, drag?.id);
   if(state.tool==='arrow'&&state.start){$('preview').replaceChildren();drawAnnotations([{id:'arrow-preview',kind:'arrow',text:'',x1:state.start.x,y1:state.start.y,x2:p.x,y2:p.y,color:'blue'}],shape,$('preview'));}
-  if (state.tool === 'wall' && state.start) {
+  if (['wall','existing_wall'].includes(state.tool) && state.start) {
     const end = Math.abs(p.x-state.start.x) >= Math.abs(p.y-state.start.y) ? {x:p.x,y:state.start.y} : {x:state.start.x,y:p.y};
     $('preview').replaceChildren(); shape('line',{x1:state.start.x,y1:state.start.y,x2:end.x,y2:end.y,stroke:'#7ba57b','stroke-width':.08,'stroke-dasharray':'.15 .08'},$('preview'));
   }
@@ -543,6 +580,10 @@ svg.addEventListener('pointermove', event => {
   if (Math.hypot(dx,dy) < .03 && !drag.moved) return;
   drag.moved = true;
   if(isAnnotation(obj)) {
+    if(obj.kind==='existing_wall') {
+      const key=drag.endpoint||1,location=snapPoint({x:drag.original[`x${key}`]+dx,y:drag.original[`y${key}`]+dy},[...walls(),...(state.document.annotations||[]).filter(a=>a.kind==='existing_wall')],$('snap').checked,obj.id);
+      dx=location.x-drag.original[`x${key}`];dy=location.y-drag.original[`y${key}`];
+    }
     const moved=moveAnnotation(drag.original,dx,dy,drag.endpoint);if(!moved)return;Object.assign(obj,moved);
   } else if(obj.kind==='column') {
     const location=columnPoint({x:drag.original.x+dx,y:drag.original.y+dy},walls(),state.estimate?.column_positions||[],$('snap').checked);
