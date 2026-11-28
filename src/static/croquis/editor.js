@@ -324,7 +324,16 @@ function renderInspector() {
     card.append(remove); $('assignments').append(card);
   });
 }
+function floatingWeight(text='',detail='') {
+  const badge=$('floating-weight');badge.replaceChildren();badge.hidden=!text;
+  if(text)badge.append(element('strong',{},text));
+  if(detail)badge.append(element('small',{},detail));
+}
+function pendingWeight(text='Peso: calculando…') {
+  floatingWeight(walls().length||(state.document.columns||[]).length?text:'');
+}
 function queueEstimate() {
+  pendingWeight();
   state.estimate = null; state.estimateRequest++; $('pricing').replaceChildren();
   $('estimate-status').textContent = 'Cambios pendientes de calcular…';
   $('material-items').replaceChildren(); $('material-warnings').replaceChildren(); $('calculation-details').replaceChildren();
@@ -334,9 +343,10 @@ function queueEstimate() {
   clearTimeout(state.estimateTimer); state.estimateTimer = setTimeout(() => estimate(), 400);
 }
 async function estimate() {
+  pendingWeight();
   $('pricing').replaceChildren();$('structure-weight').replaceChildren();$('structure-weight').hidden=true;
   clearTimeout(state.estimateTimer);
-  if(settingsDirty){$('estimate-status').textContent='Configuración pendiente: pulsa Recalcular o Aplicar configuración.';$('export-csv').disabled=true;return;}
+  if(settingsDirty){pendingWeight('Peso pendiente de recalcular');$('estimate-status').textContent='Configuración pendiente: pulsa Recalcular o Aplicar configuración.';$('export-csv').disabled=true;return;}
   const request = ++state.estimateRequest;
   try {
     const result = await api('/api/ticoblock-estimate/', {method:'POST', body:JSON.stringify({document:state.document})});
@@ -345,7 +355,7 @@ async function estimate() {
     if(pendingCenterMode){const mode=pendingCenterMode;pendingCenterMode=null;centerDrawing(mode);}
   } catch (error) {
     if (request !== state.estimateRequest) return;
-    pendingCenterMode=null;state.estimate = null; $('estimate-status').textContent = 'No se pudo calcular. Corrige el croquis.';
+    pendingCenterMode=null;state.estimate = null; pendingWeight('Peso no disponible');$('estimate-status').textContent = 'No se pudo calcular. Corrige el croquis.';
     message(error.message, true);
   }
 }
@@ -376,7 +386,9 @@ function renderEstimate() {
   $('export-csv').disabled = !result.items.length;
 }
 function renderStructureWeight(weight) {
-  const container=$('structure-weight');container.replaceChildren();container.hidden=!weight;if(!weight)return;
+  const container=$('structure-weight');container.replaceChildren();container.hidden=!weight;
+  if(!weight){pendingWeight('Peso pendiente · revisa las medidas');return;}
+  floatingWeight(weight.complete?`Peso: ${fmt(weight.total_kg)} kg`:`Subtotal de peso: ${fmt(weight.subtotal_kg)} kg`,weight.complete?'TP50/TP37 · columnas C/E · vigabloques':'Total pendiente · revisa Materiales');
   container.append(element('h3',{},'Peso de la estructura'));
   const table=element('table',{class:'weight-table'}),head=element('thead'),header=element('tr');
   for(const name of ['Material / kg por unidad','Cant.','Peso kg'])header.append(element('th',{},name));head.append(header);table.append(head);
@@ -744,6 +756,7 @@ function setFamilyControls(){
   $('house-thickness').querySelector('option[value="0.1"]').disabled=$('floor-level').value==='2';
 }
 function markSettingsPending(){
+  pendingWeight('Peso pendiente de recalcular');
   settingsDirty=true; state.estimateRequest++;clearTimeout(state.estimateTimer);
   $('undo').disabled=false;
   state.estimate=null;$('modulation').replaceChildren();$('material-items').replaceChildren();$('calculation-details').replaceChildren();

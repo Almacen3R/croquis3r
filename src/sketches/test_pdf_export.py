@@ -168,3 +168,44 @@ class PdfExportTests(TestCase):
         response=protected.post('/api/export-pdf/',{'name':'Casa','image':png_file()},HTTP_X_CSRFTOKEN=token)
         self.assertEqual(response.status_code,200)
         self.assertTrue(b''.join(response.streaming_content).startswith(b'%PDF-'))
+
+
+    def test_both_material_pdfs_include_server_weight_independent_of_prices(self):
+        from catalog.weights import structure_weight
+        from catalog.test_weights import provider
+        from catalog.pricing import sketch_rows
+        from .modulation import calculate_modulation
+        from .test_modulation import doc, wall
+        from .pdf_export import materials_pdf
+        drawing=doc(wall(x2=13,height=2.7),linear_columns=8,t_columns=0)
+        calculated=calculate_modulation(drawing,{})
+        with self.settings(THREER_PRICING_ENABLED=True):
+            trusted=structure_weight(sketch_rows(calculated),provider=provider())
+        for priced in (False,True):
+            with self.subTest(priced=priced), patch('sketches.views.structure_weight',return_value=trusted) as weights, patch('sketches.views.quote',return_value=None) as prices, patch('sketches.views.materials_pdf',wraps=materials_pdf) as render:
+                response=self.client.post('/api/export-materials-pdf/',json.dumps({'name':'Peso 13 m','document':drawing,'with_prices':priced,'weight':{'total_kg':1},'structure_weight':{'total_kg':1}}),content_type='application/json')
+                self.assertEqual(response.status_code,200)
+                self.assertTrue(b''.join(response.streaming_content).startswith(b'%PDF-'))
+                self.assertEqual(render.call_args.kwargs['weight'],trusted)
+                self.assertEqual(str(trusted['total_kg']),'5784.5')
+                self.assertEqual(next(r['quantity'] for r in weights.call_args.args[0] if r['key']=='tp50'),228)
+                self.assertFalse(weights.call_args.kwargs['columns_pending'])
+                self.assertEqual(prices.call_count,int(priced))
+        self.assertEqual(Sketch.objects.count(),0)
+
+    def test_pdf_weight_table_keeps_all_five_products_and_partial_label(self):
+        from catalog.weights import structure_weight
+        from catalog.test_weights import provider, rows
+        from .pdf_export import materials_pdf
+        from reportlab.platypus import KeepTogether, Table
+        for partial in (False,True):
+            with self.settings(THREER_PRICING_ENABLED=True):
+                weight=structure_weight(rows(),columns_pending=partial,provider=provider())
+            with patch('reportlab.platypus.SimpleDocTemplate.build') as build:
+                materials_pdf('Peso',[],weight=weight)
+            block=next(f for f in build.call_args.args[0] if isinstance(f,KeepTogether))
+            table=next(f for f in block._content if isinstance(f,Table))
+            self.assertEqual(len(table._cellvalues),7)
+            self.assertEqual(table._cellvalues[-1][3].getPlainText(),'1 040,00')
+            self.assertEqual('total pendiente' in table._cellvalues[-1][0].getPlainText(),partial)
+            self.assertTrue(all('Mortero' not in str(row) for row in table._cellvalues))

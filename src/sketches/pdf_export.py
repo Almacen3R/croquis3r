@@ -54,13 +54,13 @@ def other_calculation_rows(calculation):
             ('Varilla 3/8 - viga', beam_steel_text), ('Mortero', mortar_text)]
 
 
-def materials_pdf(title, rows, pricing=None, warnings=(), calculation=None):
+def materials_pdf(title, rows, pricing=None, warnings=(), calculation=None, weight=None):
     """Render recalculated quantities and recipe counts; never trust browser totals."""
     from xml.sax.saxutils import escape
     from django.utils import timezone
     from reportlab.lib import colors
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether
     styles = getSampleStyleSheet()
     body = ParagraphStyle('Compact', parent=styles['Normal'], fontSize=9, leading=12)
     small = ParagraphStyle('Small', parent=body, fontSize=8, leading=10, textColor=colors.HexColor('#555555'))
@@ -87,8 +87,8 @@ def materials_pdf(title, rows, pricing=None, warnings=(), calculation=None):
             values += [money(row.get('unit_price')), money(row.get('amount'))]
         data.append([para(value) for value in values])
     table_style = TableStyle([('BACKGROUND', (0,0), (-1,0), colors.HexColor('#fff2a8')),
-        ('VALIGN', (0,0), (-1,-1), 'TOP'), ('BOTTOMPADDING', (0,0), (-1,-1), 6),
-        ('TOPPADDING', (0,0), (-1,-1), 6), ('LINEBELOW', (0,0), (-1,-1), .3, colors.lightgrey)])
+        ('VALIGN', (0,0), (-1,-1), 'TOP'), ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+        ('TOPPADDING', (0,0), (-1,-1), 4), ('LINEBELOW', (0,0), (-1,-1), .3, colors.lightgrey)])
     table = Table(data, colWidths=[190, 83, 60, 94, 104] if priced else [365, 85, 81], repeatRows=1)
     table.setStyle(table_style)
     story += [table, Spacer(1, 10)]
@@ -97,6 +97,26 @@ def materials_pdf(title, rows, pricing=None, warnings=(), calculation=None):
         story += [para(f"{label}: CRC {money(pricing.get('subtotal_with_prices'))}"),
                   para('IVA incluido.' if pricing.get('complete') else 'IVA incluido. Artículos pendientes excluidos del subtotal.'),
                   para(f"Consulta de precios: {pricing.get('fetched_display') or 'no disponible'}")]
+    if weight is not None:
+        from decimal import Decimal
+        kg = lambda value: 'Pendiente' if value is None else f'{Decimal(str(value)):,.2f}'.replace(',', ' ').replace('.', ',')
+        weight_data = [[para(value) for value in ('Material', 'Cantidad', 'Kg por unidad', 'Peso kg')]]
+        for row in weight['rows']:
+            weight_data.append([para(row['name']), para('Pendiente' if row['quantity'] is None else row['quantity']),
+                                para(kg(row['unit_weight_kg'])), para(kg(row['weight_kg']))])
+        label = 'Total de estos materiales (kg)' if weight['complete'] else 'Subtotal conocido (kg) - total pendiente'
+        weight_data.append([para(label), '', '', para(kg(weight['total_kg'] if weight['complete'] else weight['subtotal_kg']))])
+        weight_table = Table(weight_data, colWidths=[232, 65, 112, 122], repeatRows=1)
+        weight_table.setStyle(table_style)
+        weight_table.setStyle(TableStyle([('ALIGN', (1,1), (-1,-1), 'RIGHT'),
+            ('SPAN', (0,-1), (2,-1)), ('BACKGROUND', (0,-1), (-1,-1), colors.HexColor('#fff2a8'))]))
+        weight_block = [Spacer(1, 8), Paragraph('Peso de la estructura', styles['Heading2']), weight_table,
+                        Spacer(1, 5), Paragraph(escape(weight['notice']), small)]
+        if weight.get('error'):
+            weight_block.append(Paragraph(escape(weight['error']), small))
+        if weight.get('fetched_display'):
+            weight_block.append(Paragraph(escape(f"Pesos netos del catálogo: {weight['fetched_display']}"), small))
+        story.append(KeepTogether(weight_block))
     details = panel_calculation_rows(calculation)
     calculation_rows = []
     if details:

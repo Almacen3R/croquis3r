@@ -245,11 +245,12 @@ def export_materials_pdf(request):
         raise InvalidDocument('Completa la configuración y corrige los avisos de materiales antes de descargar la lista.')
     rows = sketch_rows(result)
     rows = [row for row in rows if row['quantity'] is None or row['quantity'] > 0]
+    weight = structure_weight(rows, columns_pending=result['columns_pending'], block_family=result['block_family'])
     pricing = quote(rows) if with_prices else None
     if with_prices and pricing is None:
         pricing = {'complete': False, 'subtotal_with_prices': None}
     output = materials_pdf(title, pricing.get('rows', rows) if pricing else rows,
-                           pricing=pricing, calculation=result)
+                           pricing=pricing, calculation=result, weight=weight)
     suffix = '-materiales-con-precios' if with_prices else '-materiales-sin-precios'
     response = FileResponse(output, content_type='application/pdf', as_attachment=True,
                             filename=(slugify(title)[:65] or 'croquis3r') + suffix + '.pdf')
