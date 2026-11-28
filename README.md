@@ -2,7 +2,7 @@
 
 Prototipo web para dibujar croquis de casas, vincular objetos con artículos de ferretería y obtener una estimación de materiales. Surge del flujo de atención de clientes de la alianza con TicoBlock.
 
-**Estado: 28 de noviembre de 2026.** Croquis3R funciona en producción LAN con PostgreSQL y consulta de precios homologados de 3R. La versión `abba059978ed` está desplegada y verificada: editor, cálculo por paños, proyectos privados, anotaciones, descargas, PDF con cálculo unificado de materiales y visor/recorrido/render 3D. La nueva [mejora visual 3D](docs/calidad-visual-3d-2026-11-21.md) ya está aplicada y verificada en producción. El cálculo no sustituye la revisión profesional de la construcción.
+**Estado: 28 de noviembre de 2026.** Croquis3R funciona en producción LAN con PostgreSQL y consulta de precios homologados de 3R. La versión `2639a3dbc584` está desplegada y verificada: editor, cálculo por paños, proyectos privados, anotaciones, descargas, PDF con cálculo unificado de materiales y visor/recorrido/render 3D. La nueva [mejora visual 3D](docs/calidad-visual-3d-2026-11-21.md) ya está aplicada y verificada en producción. El cálculo no sustituye la revisión profesional de la construcción.
 
 ## Qué se puede probar
 
@@ -159,3 +159,5 @@ Las anotaciones permiten [girar el texto en pasos de 90°](docs/rotacion-textos-
 Las herramientas de dibujo aparecen primero y permiten trazar [paredes existentes con línea discontinua](docs/paredes-existentes-y-herramientas-2026-11-28.md), sin sumar materiales. La ayuda de paños está en el botón ⓘ y las etiquetas de puertas evitan las cotas. Aplicado y verificado en producción.
 
 El croquis muestra [peso neto desglosado de la estructura desde el catálogo de 3R](docs/pesos-catalogo-y-apertura-2026-11-28.md) entre materiales y precios. Incluye solo TP50/TP37, columnas C/E y vigabloque, con pesos actualizables y pendientes explícitos. El texto de puertas queda dentro de su apertura y las paredes existentes se dibujan al fondo. Aplicado y verificado en producción.
+
+Los [PDF de materiales y el indicador flotante del croquis](docs/peso-pdf-y-flotante-2026-11-28.md) muestran el peso de los cinco materiales del alcance actual. Los PDF con y sin precios incluyen cantidad, kg unitarios, peso por material y total o subtotal pendiente. Aplicado y verificado en producción.

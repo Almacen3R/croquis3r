@@ -16,4 +16,6 @@ Se generaron ambos PDF con consultas reales: tapia de 13 m, altura 2,70 m, prefe
 
 En el navegador local se verificaron indicador calculando, subtotal 4329 kg con columnas pendientes, total 5329 kg para el ejemplo con 6 C y 4 E, y cambio inmediato a Peso pendiente de recalcular al editar las columnas. No se guardaron las pruebas sobre proyectos del usuario.
 
-Despliegue productivo pendiente de verificación.
+Desplegado y verificado en producción: `2639a3dbc584`, unidad terminada con éxito y código 0. Pasaron las 179 pruebas Django en PostgreSQL y Blender Linux produjo el PNG de prueba 1280 × 960. Conservados: 4 artículos, 5 atenciones, 1 plantilla de objetos y 22 croquis. Respaldo previo: `/data/projects/croquis3r/backup-staging/update-20261128T175510Z`.
+
+Comprobación autenticada por HTTP: indicador presente en el HTML y editor.js/editor.css idénticos por SHA-256 al commit publicado. Se descargaron los PDF reales con precios, sin precios y con columnas pendientes; se extrajo el texto con pypdf y se renderizaron con Poppler. Los tres se revisaron visualmente, cada uno en una página A4: cinco artículos, desglose legible, total 5784,50 kg en los dos completos y subtotal 4984,50 kg con total pendiente en el tercero. El PDF sin precios no contiene encabezados de precio. Salud OK; no se guardaron croquis de prueba.
