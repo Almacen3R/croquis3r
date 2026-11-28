@@ -11,3 +11,9 @@ export function openingLabelPosition(size,anchor,normal,obstacles) {
   const right=Math.max(anchor.x,...obstacles.map(o=>o.x+o.width));
   return {x:right+.15,y:anchor.y-size.height/2,...size};
 }
+
+// Centroid of the quarter-circle swept by the door; follows all four swings.
+export function doorLabelAnchor({hinge,closed,open}) {
+  const factor=4/(3*Math.PI);
+  return {x:hinge.x+factor*(closed.x-hinge.x+open.x-hinge.x),y:hinge.y+factor*(closed.y-hinge.y+open.y-hinge.y)};
+}

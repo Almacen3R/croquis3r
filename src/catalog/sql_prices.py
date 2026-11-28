@@ -17,6 +17,33 @@ class SqlPriceProvider:
     def __init__(self, connector=None):
         self.connector = connector
 
+    def _connect(self):
+        if self.connector is None:
+            import pymssql
+            connector = pymssql.connect
+        else:
+            connector = self.connector
+        return connector(server=settings.THREER_SQL_HOST, port=str(settings.THREER_SQL_PORT),
+            user=settings.THREER_SQL_USER, password=settings.THREER_SQL_PASSWORD,
+            database=settings.THREER_SQL_DATABASE, appname='Croquis3R-readonly',
+            charset='UTF-8', tds_version='7.4', encryption='require', read_only=True,
+            login_timeout=4, timeout=5, autocommit=True)
+
+    @staticmethod
+    def _check_readonly(cursor):
+        cursor.execute("SELECT IS_SRVROLEMEMBER('sysadmin') AS sysadmin, "
+            "HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','SELECT') AS can_select, "
+            "HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','INSERT') AS can_insert, "
+            "HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','UPDATE') AS can_update, "
+            "HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','DELETE') AS can_delete, "
+            "HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','CONTROL') AS can_control, "
+            "HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','ALTER') AS can_alter")
+        permissions = cursor.fetchone()
+        if (permissions.get('can_select') != 1 or
+                any(permissions.get(k) != 0 for k in ('sysadmin', 'can_insert', 'can_update',
+                                                      'can_delete', 'can_control', 'can_alter'))):
+            raise PriceSourceUnavailable('La conexión debe usar una cuenta de solo consulta.')
+
     def fetch(self, skus, *, refresh=False):
         skus = sorted(set(skus))
         allowed = {entry[0] for entry in MAPPINGS.values()}
@@ -35,29 +62,9 @@ class SqlPriceProvider:
                 return previous
         connection = None
         try:
-            if self.connector is None:
-                import pymssql
-                connector = pymssql.connect
-            else:
-                connector = self.connector
-            connection = connector(server=settings.THREER_SQL_HOST, port=str(settings.THREER_SQL_PORT),
-                user=settings.THREER_SQL_USER, password=settings.THREER_SQL_PASSWORD,
-                database=settings.THREER_SQL_DATABASE, appname='Croquis3R-readonly',
-                charset='UTF-8', tds_version='7.4', encryption='require', read_only=True,
-                login_timeout=4, timeout=5, autocommit=True)
+            connection = self._connect()
             with connection.cursor(as_dict=True) as cursor:
-                cursor.execute("SELECT IS_SRVROLEMEMBER('sysadmin') AS sysadmin, "
-                    "HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','SELECT') AS can_select, "
-                    "HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','INSERT') AS can_insert, "
-                    "HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','UPDATE') AS can_update, "
-                    "HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','DELETE') AS can_delete, "
-                    "HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','CONTROL') AS can_control, "
-                    "HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','ALTER') AS can_alter")
-                permissions = cursor.fetchone()
-                if (permissions.get('can_select') != 1 or
-                        any(permissions.get(k) != 0 for k in ('sysadmin', 'can_insert', 'can_update',
-                                                              'can_delete', 'can_control', 'can_alter'))):
-                    raise PriceSourceUnavailable('La conexión debe usar una cuenta de solo consulta.')
+                self._check_readonly(cursor)
                 cursor.execute(f'SELECT MONEDA_LOCAL AS currency FROM [{schema}].[GLOBALES_AS]')
                 if cursor.fetchone().get('currency') != 'CRC':
                     raise PriceSourceUnavailable('La moneda local no corresponde a CRC; revisar la configuración.')

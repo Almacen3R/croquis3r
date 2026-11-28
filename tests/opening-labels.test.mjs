@@ -17,3 +17,17 @@ test('dense plans use a collision-free fallback and results are deterministic',(
  assert.ok(!overlaps(box,obstacles[0]));
  assert.deepEqual(openingLabelPosition(size,anchor,normal,obstacles),box);
 });
+
+
+test('door label stays inside its actual opening sector for all swings and orientations',async()=>{
+ const {doorLabelAnchor}=await import('../src/static/croquis/opening-labels.mjs');
+ const {doorSwing}=await import('../src/static/croquis/geometry.mjs');
+ for(const wall of [{x1:0,y1:0,x2:4,y2:0},{x1:4,y1:0,x2:0,y2:0},{x1:0,y1:4,x2:0,y2:0},{x1:0,y1:0,x2:3,y2:4}])
+  for(const width of [.5,1,1.5,2,3])for(let door_rotation=0;door_rotation<4;door_rotation++) {
+   const swing=doorSwing({offset:.5,width,door_rotation},wall),at=doorLabelAnchor(swing);
+   const u={x:swing.closed.x-swing.hinge.x,y:swing.closed.y-swing.hinge.y},v={x:swing.open.x-swing.hinge.x,y:swing.open.y-swing.hinge.y};
+   const delta={x:at.x-swing.hinge.x,y:at.y-swing.hinge.y};
+   assert.ok(delta.x*u.x+delta.y*u.y>0);assert.ok(delta.x*v.x+delta.y*v.y>0);
+   assert.ok(Math.hypot(delta.x,delta.y)<width);
+  }
+});

@@ -1,5 +1,5 @@
 const {length, clone, uid, snapPoint, dimensionLayout, openingPoints, duplicateObjects, resizeEndpoint, editOpening, placeOpening, transferOpening, doorSwing, columnPoint, doorName, floorArea, zoomView, structuralHit} = await import(`./geometry.mjs${new URL(import.meta.url).search}`);
-const {openingLabelPosition}=await import(`./opening-labels.mjs${new URL(import.meta.url).search}`);
+const {openingLabelPosition,doorLabelAnchor}=await import(`./opening-labels.mjs${new URL(import.meta.url).search}`);
 const {requestJson, cookieValue} = await import(`./http.mjs${new URL(import.meta.url).search}`);
 const {isAnnotation,moveAnnotation,drawAnnotations,annotationSubmitKey}=await import(`./annotations.mjs${new URL(import.meta.url).search}`);
 
@@ -116,6 +116,7 @@ function render() {
   if($('observations').value!==notes)$('observations').value=notes;
   $('observations-print').textContent=notes;
   $('scene').replaceChildren(); $('measurements').replaceChildren();
+  drawAnnotations((state.document.annotations||[]).filter(a=>a.kind==='existing_wall'),shape,$('scene'),state.tool==='select'?state.selected:null);
   for (const wall of walls()) {
     const active = wall.id === state.selected;
     shape('line', {x1: wall.x1, y1: wall.y1, x2: wall.x2, y2: wall.y2,
@@ -145,7 +146,7 @@ function render() {
   }
   // Sobre las paredes y aberturas, para que también funcionen en esquinas compartidas.
   const activeObject = selected();
-  drawAnnotations(state.document.annotations||[],shape,$('scene'),state.tool==='select'?state.selected:null);
+  drawAnnotations((state.document.annotations||[]).filter(a=>a.kind!=='existing_wall'),shape,$('scene'),state.tool==='select'?state.selected:null);
   if (activeObject && !isAnnotation(activeObject) && activeObject.kind!=='column' && state.tool === 'select') {
     const wall = activeObject.kind === 'wall' ? activeObject : walls().find(w=>w.id===activeObject.wall_id);
     const points = activeObject.kind === 'wall' ? activeObject : openingPoints(activeObject,wall);
@@ -203,13 +204,18 @@ function drawOpeningLabels() {
   }
   for(const opening of state.document.objects.filter(o=>o.kind==='door'||o.id===state.selected&&o.kind==='window')) {
     const wall=walls().find(w=>w.id===opening.wall_id);if(!wall)continue;
-    const p=openingPoints(opening,wall),l=length(wall),anchor={x:(p.x1+p.x2)/2,y:(p.y1+p.y2)/2};
+    const p=openingPoints(opening,wall),l=length(wall),anchor=opening.kind==='door'?doorLabelAnchor(doorSwing(opening,wall)):{x:(p.x1+p.x2)/2,y:(p.y1+p.y2)/2};
     const label=opening.kind==='door'?doorName(opening.width):'Ventana';
-    const text=shape('text',{x:0,y:0,fill:'#573b1d','font-size':.18,'font-weight':700,'font-family':'Arial, sans-serif','pointer-events':'none','data-opening-label':opening.id},parent,label+(opening.id===state.selected?` · ${fmt(opening.width)} × ${fmt(opening.height)} m`:''));
-    const measured=text.getBBox(),padding=.07,box=openingLabelPosition({width:measured.width+padding*2,height:measured.height+padding*2},anchor,{x:-(wall.y2-wall.y1)/l,y:(wall.x2-wall.x1)/l},obstacles);
+    const sizeFont=opening.kind==='door'?Math.max(.10,Math.min(.18,opening.width*.12)):.18;
+    const text=shape('text',{x:0,y:0,fill:'#573b1d','font-size':sizeFont,'font-weight':700,'font-family':'Arial, sans-serif','pointer-events':'none','data-opening-label':opening.id},parent);
+    const lines=opening.kind==='door'?label.replace('Puerta ','Puerta\n').split('\n'):[label];
+    if(opening.id===state.selected&&$('dimensions').checked)lines.push(`${fmt(opening.width)} × ${fmt(opening.height)} m`);
+    lines.forEach((line,i)=>shape('tspan',{x:0,y:i*sizeFont*1.25},text,line));
+    const measured=text.getBBox(),padding=.07,size={width:measured.width+padding*2,height:measured.height+padding*2};
+    const box=opening.kind==='door'?{x:anchor.x-size.width/2,y:anchor.y-size.height/2,...size}:openingLabelPosition(size,anchor,{x:-(wall.y2-wall.y1)/l,y:(wall.x2-wall.x1)/l},obstacles);
     const background=shape('rect',{...box,rx:.035,fill:'#fff','pointer-events':'none','data-label-background':opening.id},parent);
     parent.insertBefore(background,text);
-    text.setAttribute('x',box.x+padding-measured.x);text.setAttribute('y',box.y+padding-measured.y);
+    text.setAttribute('transform',`translate(${box.x+padding-measured.x} ${box.y+padding-measured.y})`);
     obstacles.push(box);
   }
 }
@@ -324,18 +330,18 @@ function queueEstimate() {
   $('material-items').replaceChildren(); $('material-warnings').replaceChildren(); $('calculation-details').replaceChildren();
   $('material-count').textContent = '—'; $('export-csv').disabled = true;
   $('modulation').replaceChildren(); $('modulation-issues').replaceChildren();
-  $('material-weight').textContent=''; $('beam-summary').textContent='';
+  $('structure-weight').replaceChildren();$('structure-weight').hidden=true; $('beam-summary').textContent='';
   clearTimeout(state.estimateTimer); state.estimateTimer = setTimeout(() => estimate(), 400);
 }
 async function estimate() {
-  $('pricing').replaceChildren();
+  $('pricing').replaceChildren();$('structure-weight').replaceChildren();$('structure-weight').hidden=true;
   clearTimeout(state.estimateTimer);
   if(settingsDirty){$('estimate-status').textContent='Configuración pendiente: pulsa Recalcular o Aplicar configuración.';$('export-csv').disabled=true;return;}
   const request = ++state.estimateRequest;
   try {
     const result = await api('/api/ticoblock-estimate/', {method:'POST', body:JSON.stringify({document:state.document})});
     if (request !== state.estimateRequest) return;
-    state.estimate = result; renderEstimate(); renderPricing(result.pricing);
+    state.estimate = result; renderEstimate(); renderStructureWeight(result.structure_weight); renderPricing(result.pricing);
     if(pendingCenterMode){const mode=pendingCenterMode;pendingCenterMode=null;centerDrawing(mode);}
   } catch (error) {
     if (request !== state.estimateRequest) return;
@@ -366,8 +372,24 @@ function renderEstimate() {
   renderModulation();
   $('beam-summary').textContent = result.status!=='ready'?'':result.block_family==='10'?'10 cm: no lleva vigabloques; requiere perling o chorreado por cotizar.':`Viga de amarre: ${result.beam_layers} hilada(s). Se divide cada pared recta continua entre 0,40 m y se redondea hacia arriba, sin descontar puertas ni ventanas. No se vuelve a redondear en cada paño.`;
   for(const beam of result.beam_details||[])$('calculation-details').append(element('div',{class:'detail-row'},`Viga: ${fmt(beam.length)} m ÷ 0,40 → ${beam.pieces} piezas por hilada × ${result.beam_layers} hilada(s).`));
-  $('material-weight').textContent = result.status !== 'ready' ? '' : result.weight === null ? (result.weight_note||'Peso pendiente de confirmar las cantidades de columnas.') : `Peso parcial según Excel: ${fmt(result.weight)} kg. Excluye vigabloques y acero.`;
+
   $('export-csv').disabled = !result.items.length;
+}
+function renderStructureWeight(weight) {
+  const container=$('structure-weight');container.replaceChildren();container.hidden=!weight;if(!weight)return;
+  container.append(element('h3',{},'Peso de la estructura'));
+  const table=element('table',{class:'weight-table'}),head=element('thead'),header=element('tr');
+  for(const name of ['Material / kg por unidad','Cant.','Peso kg'])header.append(element('th',{},name));head.append(header);table.append(head);
+  const body=element('tbody');
+  for(const row of weight.rows) {
+    const tr=element('tr'),label=element('td');label.append(element('strong',{},row.name),element('small',{},row.unit_weight_kg===null?'Peso unitario pendiente':`${fmt(row.unit_weight_kg)} kg / unidad`));
+    if(row.status==='pending'&&!weight.error)label.append(element('small',{},row.reason));
+    tr.append(label,element('td',{},row.quantity===null?'Pend.':row.quantity),element('td',{},row.weight_kg===null?'Pend.':fmt(row.weight_kg)));body.append(tr);
+  }
+  table.append(body);container.append(table,element('p',{class:'weight-total'},weight.complete?`Total de estos materiales: ${fmt(weight.total_kg)} kg`:`Subtotal conocido: ${fmt(weight.subtotal_kg)} kg · total pendiente`));
+  if(weight.error)container.append(element('p',{class:'material-warning'},weight.error));
+  container.append(element('p',{class:'fine-print'},weight.notice));
+  if(weight.fetched_display)container.append(element('p',{class:'fine-print'},`Pesos netos del catálogo · ${weight.fetched_display}. Caché de hasta un minuto.`));
 }
 function renderPricing(pricing) {
   const container=$('pricing');container.replaceChildren();if(!pricing)return;
@@ -725,7 +747,7 @@ function markSettingsPending(){
   settingsDirty=true; state.estimateRequest++;clearTimeout(state.estimateTimer);
   $('undo').disabled=false;
   state.estimate=null;$('modulation').replaceChildren();$('material-items').replaceChildren();$('calculation-details').replaceChildren();
-  $('material-weight').textContent=''; $('beam-summary').textContent='';
+  $('structure-weight').replaceChildren();$('structure-weight').hidden=true; $('beam-summary').textContent='';
   $('material-count').textContent='—';$('export-csv').disabled=true;
   $('estimate-status').textContent='Configuración pendiente: pulsa Recalcular o Aplicar configuración.';
 }

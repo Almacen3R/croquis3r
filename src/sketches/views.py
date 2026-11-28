@@ -18,6 +18,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from catalog.providers import get_catalog_provider
 from catalog.pricing import quote, manual_rows, sketch_rows, template_rows
+from catalog.weights import structure_weight
 from .domain import validate_door_catalog, InvalidDocument, calculate, positive_int, validate_document
 from .models import ObjectTemplate, Sketch, Attention
 from .access import visible_to
@@ -267,7 +268,9 @@ def estimate(request):
 def ticoblock_estimate(request):
     result = calculate_modulation(payload(request).get("document"), articles_by_id())
     if result["status"] == "ready":
-        result["pricing"] = quote(sketch_rows(result))
+        rows = sketch_rows(result)
+        result["structure_weight"] = structure_weight(rows, columns_pending=result["columns_pending"], block_family=result["block_family"])
+        result["pricing"] = quote(rows)
     return JsonResponse(result)
 
 

@@ -202,6 +202,9 @@ class QuotationTests(SimpleTestCase):
 @override_settings(**CONFIG)
 class PricingIntegrationTests(TestCase):
     def setUp(self):
+        weights = patch('catalog.weights.SqlWeightProvider')
+        self.addCleanup(weights.stop)
+        weights.start().return_value.fetch.side_effect = PriceSourceUnavailable('Pesos sin configurar en esta prueba de precios.')
         self.user = get_user_model().objects.create_user('seller_prices')
         self.client.force_login(self.user)
 
