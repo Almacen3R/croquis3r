@@ -21,4 +21,6 @@ Se guarda como anotación `existing_wall` con dos extremos, dentro del documento
 
 Verificación manual en el navegador local: orden 01/02, ayuda mediante botón circular, trazo, movimiento, duplicado y estiramiento de una pared existente de 4,50 a 5,50 m dejando fijo el inicio. Cálculo sin materiales para esa línea. Se descargó y revisó visualmente el PNG, sin cuadrícula ni controles de edición. La etiqueta de una puerta en la casa de ejemplo quedó separada de las cotas.
 
-Despliegue productivo pendiente de verificación.
+Desplegado y verificado en producción con `033c40d043b3`: unidad terminada con éxito y código 0. Las 168 pruebas Django pasaron sobre PostgreSQL y Blender Linux produjo el PNG de prueba de 1280 × 960. Conservados: 4 artículos, 5 atenciones, 1 plantilla de objetos y 22 croquis. Respaldo previo: `/data/projects/croquis3r/backup-staging/update-20261128T145946Z`.
+
+Verificación HTTP autenticada sin guardar proyectos: orden 01/02 y controles nuevos presentes; editor.js, editor.css, annotations.mjs y opening-labels.mjs coinciden por SHA-256 con los bytes LF del commit desplegado. La API acepta la pared existente, mantiene las cantidades originales y rechaza líneas de largo cero. Salud OK.
