@@ -34,4 +34,6 @@ El antiguo peso parcial del Excel (con columnas de 108 kg y mortero) ya no se pr
 
 Consulta real con SqlWeightProvider: cinco pesos recuperados correctamente. Revisión visual local: texto dentro del arco, paredes existentes antes de columnas en el SVG, tabla legible entre materiales y precios. Ejemplo con 173 TP50, 101 TP37, 6 C, 4 E y 36 vigabloques: 2768 + 1111 + 600 + 400 + 450 = 5329 kg. Antes de confirmar columnas muestra 4329 kg de subtotal y total pendiente.
 
-Despliegue productivo pendiente de verificación.
+Desplegado y verificado en producción: `abba059978ed`, unidad terminada con éxito y código 0. Pasaron 177 pruebas Django en PostgreSQL y el render de prueba Blender Linux (PNG 1280 × 960). Conservados: 4 artículos, 5 atenciones, 1 plantilla de objetos y 22 croquis. Respaldo previo: `/data/projects/croquis3r/backup-staging/update-20261128T174321Z`.
+
+Verificación HTTP autenticada: editor.js, editor.css y opening-labels.mjs coinciden por SHA-256 con los bytes LF del commit desplegado. La tabla está entre materiales y precios. La API recupera los cinco pesos reales y verifica cantidad × peso; la tapia de prueba de 13 m, 2,70 m de altura, preferencia 2 m y 8 columnas C produjo 5784,5 kg (228 TP50, 84 TP37, 8 C y 33 vigabloques). Al retirar la confirmación de columnas, el total queda pendiente. Salud OK; no se guardaron proyectos de prueba.
